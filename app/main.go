@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -71,16 +70,17 @@ func handleClient(conn net.Conn) {
 				conn.Write([]byte("+OK\r\n"))
 			}
 		case "GET":
-			if len(parts) >= 5:
-			mu.Lock()
-			val, ok := db[parts[4]]
-			mu.Unlock()
-			if ok {
-				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(val), val)))
-			} else {
-				conn.Write([]byte("$-1\r\n"))
-			}
+			if len(parts) >= 5 {
+				mu.Lock()
+				val, ok := db[parts[4]]
+				mu.Unlock()
+				if ok {
+					conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(val), val)))
+				} else {
+					conn.Write([]byte("$-1\r\n"))
+				}
 
+			}
 		}
 
 	}
