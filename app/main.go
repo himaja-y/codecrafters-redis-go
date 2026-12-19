@@ -24,12 +24,19 @@ func main() {
 	//	fmt.Println("Error accepting connection: ", err.Error())
 	//	os.Exit(1)
 	//}
-	conn, err := l.Accept()
-	if err != nil {
-		fmt.Println("Error Accepting Connection: ", err.Error())
-		os.Exit(1)
+	for {
+		conn, err := l.Accept()
+		if err != nil {
+			fmt.Println("Error Accepting Connection: ", err.Error())
+			os.Exit(1)
+		}
+		go handleClient(conn)
 	}
-	//conn.Write([]byte("+PONG\r\n"))
+}
+
+func handleClient(conn net.Conn) {
+	defer conn.Close()
+
 	buf := make([]byte, 1024)
 	for {
 		_, err := conn.Read(buf)
