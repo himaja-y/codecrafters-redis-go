@@ -1,15 +1,21 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"os"
 	"strings"
+	"sync"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
+var (
+	db = map[string]string{}
+	mu sync.Mutex
+)
 
 func main() {
 
@@ -56,6 +62,23 @@ func handleClient(conn net.Conn) {
 			if len(parts) >= 5 {
 				arg := parts[4]
 				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(arg), arg)))
+			}
+		case "SET":
+			if len(parts) >= 7 {
+				mu.Lock()
+				db[parts[4]] = parts[6]
+				mu.Unlock()
+				conn.Write([]byte("+OK\r\n"))
+			}
+		case "GET":
+			if len(parts) >= 5:
+			mu.Lock()
+			val, ok := db[parts[4]]
+			mu.Unlock()
+			if ok {
+				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(val), val)))
+			} else {
+				conn.Write([]byte("$-1\r\n"))
 			}
 
 		}
