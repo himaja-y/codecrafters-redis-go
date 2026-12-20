@@ -4,16 +4,19 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
 var (
-	db = map[string]string{}
-	mu sync.Mutex
+	db  = map[string]string{}
+	exp = map[string]time.Time{}
+	mu  sync.Mutex
 )
 
 func main() {
@@ -64,15 +67,29 @@ func handleClient(conn net.Conn) {
 			}
 		case "SET":
 			if len(parts) >= 7 {
+				key, val := parts[4], parts[6]
 				mu.Lock()
-				db[parts[4]] = parts[6]
+				db[key] = val
+				delete(exp, key)
+				if len(parts) >= 11 && strings.ToUpper(parts[8]) == "PX" {
+					ms, err := strconv.Atoi(parts[10])
+					if err == nil {
+						exp[key] = time.Now().Add(time.Duration(ms) * time.Millisecond)
+					}
+				}
 				mu.Unlock()
 				conn.Write([]byte("+OK\r\n"))
 			}
 		case "GET":
 			if len(parts) >= 5 {
+				key := parts[4]
 				mu.Lock()
-				val, ok := db[parts[4]]
+				val, ok := db[key]
+				if t, has := exp[key]; has && time.Now().After(t) {
+					delete(db, key)
+					delete(exp, key)
+					ok = false
+				}
 				mu.Unlock()
 				if ok {
 					conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(val), val)))
