@@ -14,9 +14,10 @@ import (
 var _ = net.Listen
 var _ = os.Exit
 var (
-	db  = map[string]string{}
-	exp = map[string]time.Time{}
-	mu  sync.Mutex
+	db    = map[string]string{}
+	exp   = map[string]time.Time{}
+	lists = map[string][]string{}
+	mu    sync.Mutex
 )
 
 func main() {
@@ -97,6 +98,15 @@ func handleClient(conn net.Conn) {
 					conn.Write([]byte("$-1\r\n"))
 				}
 
+			}
+		case "RPUSH":
+			if len(parts) >= 7 {
+				key, val := parts[4], parts[6]
+				mu.Lock()
+				lists[key] = append(lists[key], val)
+				n := len(lists[key])
+				mu.Unlock()
+				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
 		}
 
