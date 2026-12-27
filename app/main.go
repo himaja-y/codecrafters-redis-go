@@ -101,9 +101,11 @@ func handleClient(conn net.Conn) {
 			}
 		case "RPUSH":
 			if len(parts) >= 7 {
-				key, val := parts[4], parts[6]
+				key := parts[4]
 				mu.Lock()
-				lists[key] = append(lists[key], val)
+				for i := 6; i < len(parts); i += 2 {
+					lists[key] = append(lists[key], parts[i])
+				}
 				n := len(lists[key])
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
