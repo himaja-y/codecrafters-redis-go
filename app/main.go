@@ -110,6 +110,29 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
+		case "LRANGE":
+			if len(parts) >= 9 {
+				key := parts[4]
+				start, _ := strconv.Atoi(parts[6])
+				stop, _ := strconv.Atoi(parts[8])
+
+				mu.Lock()
+				list := lists[key]
+				if stop >= len(list) {
+					stop = len(list) - 1
+				}
+				resp := "*0\r\n"
+				if start < len(list) && start <= stop {
+					items := list[start : stop+1]
+					resp = fmt.Sprintf("*%d\r\n", len(items))
+					for _, item := range items {
+						resp += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)
+					}
+				}
+				mu.Unlock()
+
+				conn.Write([]byte(resp))
+			}
 		}
 
 	}
