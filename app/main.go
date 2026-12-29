@@ -118,6 +118,18 @@ func handleClient(conn net.Conn) {
 
 				mu.Lock()
 				list := lists[key]
+				if start < 0 {
+					start = len(list) + start
+					if start < 0 {
+						start = 0
+					}
+				}
+				if stop < 0 {
+					stop = len(list) + stop
+					if stop < 0 {
+						stop = 0
+					}
+				}
 				if stop >= len(list) {
 					stop = len(list) - 1
 				}
