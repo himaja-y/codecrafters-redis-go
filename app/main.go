@@ -132,15 +132,29 @@ func handleClient(conn net.Conn) {
 		case "LPOP":
 			if len(parts) >= 5 {
 				key := parts[4]
+				count := 0
+				if len(parts) >= 7 {
+					count, _ = strconv.Atoi(parts[6])
+				}
 				mu.Lock()
 				list := lists[key]
 				var resp string
 				if len(list) == 0 {
 					resp = "$-1\r\n"
-				} else {
+				} else if count == 0 {
 					first := list[0]
 					lists[key] = list[1:]
 					resp = fmt.Sprintf("$%d\r\n%s\r\n", len(first), first)
+				} else {
+					if count > len(list) {
+						count = len(list)
+					}
+					removed := list[:count]
+					lists[key] = list[count:]
+					resp = fmt.Sprintf("*%d\r\n", len(removed))
+					for _, item := range removed {
+						resp += fmt.Sprintf("$%d\r\n%s\r\n", len(item), item)
+					}
 				}
 				mu.Unlock()
 				conn.Write([]byte(resp))
