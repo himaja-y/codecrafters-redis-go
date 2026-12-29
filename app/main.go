@@ -110,6 +110,17 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
+		case "LPUSH":
+			if len(parts) >= 7 {
+				key := parts[4]
+				mu.Lock()
+				for i := 6; i < len(parts); i += 2 {
+					lists[key] = append([]string{parts[i]}, lists[key]...)
+				}
+				n := len(lists[key])
+				mu.Unlock()
+				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
+			}
 		case "LRANGE":
 			if len(parts) >= 9 {
 				key := parts[4]
