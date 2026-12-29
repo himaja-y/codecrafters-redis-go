@@ -129,6 +129,22 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
+		case "LPOP":
+			if len(parts) >= 5 {
+				key := parts[4]
+				mu.Lock()
+				list := lists[key]
+				var resp string
+				if len(list) == 0 {
+					resp = "$-1\r\n"
+				} else {
+					first := list[0]
+					lists[key] = list[1:]
+					resp = fmt.Sprintf("$%d\r\n%s\r\n", len(first), first)
+				}
+				mu.Unlock()
+				conn.Write([]byte(resp))
+			}
 		case "LRANGE":
 			if len(parts) >= 9 {
 				key := parts[4]
