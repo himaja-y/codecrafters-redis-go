@@ -10,6 +10,11 @@ import (
 	"time"
 )
 
+type streamEntry struct {
+	id     string
+	fields []string
+}
+
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
@@ -18,6 +23,7 @@ var (
 	exp     = map[string]time.Time{}
 	lists   = map[string][]string{}
 	waiters = map[string][]chan string{}
+	streams = map[string][]streamEntry{}
 	mu      sync.Mutex
 )
 
@@ -141,9 +147,23 @@ func handleClient(conn net.Conn) {
 					kind = "string"
 				} else if len(lists[key]) > 0 {
 					kind = "list"
+				} else if len(streams[key] > 0) {
+					kind = "stream"
 				}
 				mu.Unlock()
 				conn.Write([]byte("+" + kind + "\r\n"))
+			}
+		case "XADD":
+			if len(parts) >= 11 {
+				key, id := parts[4], parts[6]
+				var fields []string
+				for i := 8; i+2 < len(parts); i + 4 {
+					fields = append(fields, parts[i], parts[i+2])
+				}
+				mu.Lock()
+				streams[key] = append(streams[key], streamEntry{id, fields})
+				mu.Unlock()
+				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(id), id)))
 			}
 		case "LPOP":
 			if len(parts) >= 5 {
