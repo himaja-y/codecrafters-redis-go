@@ -157,7 +157,7 @@ func handleClient(conn net.Conn) {
 			if len(parts) >= 11 {
 				key, id := parts[4], parts[6]
 				var fields []string
-				for i := 8; i+2 < len(parts); i + 4 {
+				for i := 8; i+2 < len(parts); i += 4 {
 					fields = append(fields, parts[i], parts[i+2])
 				}
 				mu.Lock()
