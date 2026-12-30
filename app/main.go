@@ -14,10 +14,11 @@ import (
 var _ = net.Listen
 var _ = os.Exit
 var (
-	db    = map[string]string{}
-	exp   = map[string]time.Time{}
-	lists = map[string][]string{}
-	mu    sync.Mutex
+	db      = map[string]string{}
+	exp     = map[string]time.Time{}
+	lists   = map[string][]string{}
+	waiters = map[string][]chan string{}
+	mu      sync.Mutex
 )
 
 func main() {
@@ -107,6 +108,7 @@ func handleClient(conn net.Conn) {
 					lists[key] = append(lists[key], parts[i])
 				}
 				n := len(lists[key])
+				serveWaiters(key)
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
@@ -118,6 +120,7 @@ func handleClient(conn net.Conn) {
 					lists[key] = append([]string{parts[i]}, lists[key]...)
 				}
 				n := len(lists[key])
+				serveWaiters(key)
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
@@ -159,6 +162,26 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(resp))
 			}
+		case "BLPOP":
+			if len(parts) >= 7 {
+				key := parts[4]
+				mu.Lock()
+				var val string
+				var ch chan string
+				if len(lists[key]) > 0 {
+					val = lists[key][0]
+					lists[key] = lists[key][1:]
+				} else {
+					ch = make(chan string, 1)
+					waiters[key] = append(waiters[key], ch)
+				}
+				mu.Unlock()
+				if ch != nil {
+					val = <-ch
+				}
+
+				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(key), key, len(val), val)))
+			}
 		case "LRANGE":
 			if len(parts) >= 9 {
 				key := parts[4]
@@ -196,5 +219,14 @@ func handleClient(conn net.Conn) {
 			}
 		}
 
+	}
+}
+
+func serveWaiters(key string) {
+	for len(lists[key]) > 0 && len(waiters[key]) > 0 {
+		ch := waiters[key][0]
+		waiters[key] = waiters[key][1:]
+		ch <- lists[key][0]
+		lists[key] = lists[key][1:]
 	}
 }
