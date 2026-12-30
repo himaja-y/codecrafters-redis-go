@@ -156,11 +156,27 @@ func handleClient(conn net.Conn) {
 		case "XADD":
 			if len(parts) >= 11 {
 				key, id := parts[4], parts[6]
+				var ms, seq int
+				fmt.Sscan(id, "%d-%d", &ms, &seq)
+				if ms == 0 && seq == 0 {
+					conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
+					continue
+				}
 				var fields []string
 				for i := 8; i+2 < len(parts); i += 4 {
 					fields = append(fields, parts[i], parts[i+2])
 				}
 				mu.Lock()
+				entries := streams[key]
+				if len(entries) > 0 {
+					var lastMs, lastSeq int
+					fmt.Sscanf(entries[len(entries)-1].id, "%d-%d", &lastMs, &lastSeq)
+					if ms < lastMs || (ms == lastMs && seq <= lastSeq) {
+						mu.Unlock()
+						conn.Write([]byte("-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n"))
+						continue
+					}
+				}
 				streams[key] = append(streams[key], streamEntry{id, fields})
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(id), id)))
