@@ -147,7 +147,7 @@ func handleClient(conn net.Conn) {
 					kind = "string"
 				} else if len(lists[key]) > 0 {
 					kind = "list"
-				} else if len(streams[key] > 0) {
+				} else if len(streams[key]) > 0 {
 					kind = "stream"
 				}
 				mu.Unlock()
