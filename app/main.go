@@ -171,7 +171,13 @@ func handleClient(conn net.Conn) {
 				}
 
 				var ms, seq int
-				if strings.HasSuffix(id, "-*") {
+				if id == "*" {
+					ms = int(time.Now().UnixMilli())
+					if len(entries) > 0 && ms == lastMs {
+						seq = lastSeq + 1
+					}
+					id = fmt.Sprintf("%d-%d", ms, seq)
+				} else if strings.HasSuffix(id, "-*") {
 					ms, _ = strconv.Atoi(strings.TrimSuffix(id, "-*"))
 					if len(entries) > 0 && ms == lastMs {
 						seq = lastSeq + 1
