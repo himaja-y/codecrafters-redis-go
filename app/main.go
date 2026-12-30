@@ -165,6 +165,7 @@ func handleClient(conn net.Conn) {
 		case "BLPOP":
 			if len(parts) >= 7 {
 				key := parts[4]
+				secs, _ := strconv.ParseFloat(parts[6], 64)
 				mu.Lock()
 				var val string
 				var ch chan string
@@ -176,11 +177,38 @@ func handleClient(conn net.Conn) {
 					waiters[key] = append(waiters[key], ch)
 				}
 				mu.Unlock()
+				timedOut := false
 				if ch != nil {
-					val = <-ch
+					if secs > 0 {
+						select {
+						case val = <-ch:
+						case <-time.After(time.Duration(secs * float64(time.Second))):
+							mu.Lock()
+							removed := false
+							for i, w := range waiters[key] {
+								if w == ch {
+									waiters[key] = append(waiters[key][:i], waiters[key][i+1:]...)
+									removed = true
+									break
+								}
+							}
+							mu.Unlock()
+							if removed {
+								timedOut = true
+							} else {
+								val = <-ch
+							}
+						}
+					} else {
+						val = <-ch
+					}
 				}
 
-				conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(key), key, len(val), val)))
+				if timedOut {
+					conn.Write([]byte("*-1\r\n"))
+				} else {
+					conn.Write([]byte(fmt.Sprintf("*2\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n", len(key), key, len(val), val)))
+				}
 			}
 		case "LRANGE":
 			if len(parts) >= 9 {
