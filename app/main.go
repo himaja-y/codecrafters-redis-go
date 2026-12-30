@@ -157,7 +157,7 @@ func handleClient(conn net.Conn) {
 			if len(parts) >= 11 {
 				key, id := parts[4], parts[6]
 				var ms, seq int
-				fmt.Sscan(id, "%d-%d", &ms, &seq)
+				fmt.Sscanf(id, "%d-%d", &ms, &seq)
 				if ms == 0 && seq == 0 {
 					conn.Write([]byte("-ERR The ID specified in XADD must be greater than 0-0\r\n"))
 					continue
