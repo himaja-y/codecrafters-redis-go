@@ -218,7 +218,9 @@ func handleClient(conn net.Conn) {
 					startMs, _ = strconv.Atoi(startID)
 				}
 
-				if strings.Contains(endID, "-") {
+				if endID == "+" {
+					endMs, endSeq = 1<<62, 1<<62
+				} else if strings.Contains(endID, "-") {
 					fmt.Sscanf(endID, "%d-%d", &endMs, &endSeq)
 				} else {
 					endMs, _ = strconv.Atoi(endID)
