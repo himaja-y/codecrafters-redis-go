@@ -210,7 +210,9 @@ func handleClient(conn net.Conn) {
 
 				var startMs, startSeq, endMs, endSeq int
 
-				if strings.Contains(startID, "-") {
+				if startID == "-" {
+					startMs, startSeq = 0, 0
+				} else if strings.Contains(startID, "-") {
 					fmt.Sscanf(startID, "%d-%d", &startMs, &startSeq)
 				} else {
 					startMs, _ = strconv.Atoi(startID)
