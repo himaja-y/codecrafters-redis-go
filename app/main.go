@@ -204,6 +204,49 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(id), id)))
 			}
+		case "XRANGE":
+			if len(parts) >= 9 {
+				key, startID, endID := parts[4], parts[6], parts[8]
+
+				var startMs, startSeq, endMs, endSeq int
+
+				if strings.Contains(startID, "-") {
+					fmt.Sscanf(startID, "%d-%d", &startMs, &startSeq)
+				} else {
+					startMs, _ = strconv.Atoi(startID)
+				}
+
+				if strings.Contains(endID, "-") {
+					fmt.Sscanf(endID, "%d-%d", &endMs, &endSeq)
+				} else {
+					endMs, _ = strconv.Atoi(endID)
+					endSeq = 1 << 62
+				}
+
+				body := ""
+				count := 0
+
+				mu.Lock()
+				for _, e := range streams[key] {
+					var ms, seq int
+					fmt.Sscanf(e.id, "%d-%d", &ms, &seq)
+
+					afterStart := ms > startMs || (ms == startMs && seq >= startSeq)
+					beforeEnd := ms < endMs || (ms == endMs && seq <= endSeq)
+
+					if afterStart && beforeEnd {
+						count++
+						body += fmt.Sprintf("*2\r\n$%d\r\n%s\r\n*%d\r\n",
+							len(e.id), e.id, len(e.fields))
+						for _, f := range e.fields {
+							body += fmt.Sprintf("$%d\r\n%s\r\n", len(f), f)
+						}
+					}
+				}
+				mu.Unlock()
+
+				conn.Write([]byte(fmt.Sprintf("*%d\r\n%s", count, body)))
+			}
 		case "LPOP":
 			if len(parts) >= 5 {
 				key := parts[4]
