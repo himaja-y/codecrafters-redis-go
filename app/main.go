@@ -132,6 +132,19 @@ func handleClient(conn net.Conn) {
 				mu.Unlock()
 				conn.Write([]byte(fmt.Sprintf(":%d\r\n", n)))
 			}
+		case "TYPE":
+			if len(parts) >= 5 {
+				key := parts[4]
+				mu.Lock()
+				kind := "none"
+				if _, ok := db[key]; ok {
+					kind = "string"
+				} else if len(lists[key]) > 0 {
+					kind = "list"
+				}
+				mu.Unlock()
+				conn.Write([]byte("+" + kind + "\r\n"))
+			}
 		case "LPOP":
 			if len(parts) >= 5 {
 				key := parts[4]
